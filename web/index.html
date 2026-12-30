@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="sr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EV punjači u Srbiji</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>EV punjači u Srbiji</h1>
+      <form id="search">
+         <input id="town" type="text"
+           placeholder="Grad, npr. Beograd"
+           value="Beograd" />
+
+    <button>Pretraži</button>
+
+    <button type="button" id="showAll">Cela Srbija</button>
+</form>
+      <div id="nearbyControls">
+        <button type="button" id="nearby" aria-pressed="false">Punjači u blizini</button>
+        <label for="radius">Poluprečnik:</label>
+        <select id="radius">
+          <option value="10">10 km</option>
+          <option value="20" selected>20 km</option>
+          <option value="30">30 km</option>
+          <option value="50">50 km</option>
+        </select>
+      </div>
+      <p id="status" role="status"></p>
+    </header>
+
+    <main id="mapLayout">
+      <div id="map"></div>
+      <aside id="nearbyPanel" hidden>
+        <h2>Punjači u blizini</h2>
+        <p id="nearbyHint">Klikni na mapu da izabereš lokaciju.</p>
+        <div id="nearbyList"></div>
+      </aside>
+    </main>
+
+    <footer>
+      Podaci: <a href="https://openchargemap.org" target="_blank" rel="noopener">Open Charge Map</a>
+    </footer>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

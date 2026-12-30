@@ -1,0 +1,129 @@
+service: ev-chargers
+
+frameworkVersion: "3"
+
+# Reads .env; the OCM key is never written into this file.
+useDotenv: true
+
+provider:
+  name: aws
+  runtime: python3.11
+  region: us-east-1
+  stage: local
+  environment:
+    TABLE_NAME: !Ref ChargersTable
+
+  # Allow the S3 website and the local Live Server to read the API.
+  httpApi:
+    cors:
+      allowedOrigins:
+        - "http://ev-chargers-web-${sls:stage}.s3-website.localhost:4566"
+        - "http://localhost:4566"
+        - "http://127.0.0.1:5500"
+        - "http://localhost:5500"
+      allowedHeaders:
+        - Content-Type
+      allowedMethods:
+        - GET
+        - OPTIONS
+
+  # A Query on a GSI also needs the ARN of the index.
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:BatchWriteItem
+            - dynamodb:Query
+            - dynamodb:Scan
+            - dynamodb:GetItem
+          Resource:
+            - !GetAtt ChargersTable.Arn
+            - !Join ["/", [!GetAtt ChargersTable.Arn, "index", "*"]]
+
+package:
+  patterns:
+    - "!**"
+    - "functions/**"
+
+plugins:
+  - serverless-localstack
+
+custom:
+  localstack:
+    stages:
+      - local
+    host: http://ministack
+    edgePort: 4566
+
+functions:
+  syncChargers:
+    handler: functions/sync_chargers.handler
+    timeout: 30
+    environment:
+      OCM_API_KEY: ${env:OCM_API_KEY}
+    events:
+      - schedule: rate(5 minutes)
+
+  get_chargers:
+    handler: functions/get_chargers.handler
+    events:
+      - httpApi:
+          path: /chargers
+          method: get
+
+  nearby_chargers:
+    handler: functions/nearby_chargers.handler
+    events:
+      - httpApi:
+          path: /chargers/nearby
+          method: get
+
+  charger_details:
+    handler: functions/charger_details.handler
+    events:
+      - httpApi:
+          path: /chargers/{id}
+          method: get
+
+resources:
+  Resources:
+    ChargersTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: chargers-${sls:stage}
+        AttributeDefinitions:
+          - AttributeName: chargerId
+            AttributeType: S
+          - AttributeName: town
+            AttributeType: S
+        KeySchema:
+          - AttributeName: chargerId
+            KeyType: HASH
+        GlobalSecondaryIndexes:
+          - IndexName: TownIndex
+            KeySchema:
+              - AttributeName: town
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+        BillingMode: PAY_PER_REQUEST
+
+    WebBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ev-chargers-web-${sls:stage}
+        WebsiteConfiguration:
+          IndexDocument: index.html
+
+    WebBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref WebBucket
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal: "*"
+              Action: s3:GetObject
+              Resource: !Join ["/", [!GetAtt WebBucket.Arn, "*"]]
